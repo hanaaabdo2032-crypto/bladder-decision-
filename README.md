@@ -5,7 +5,7 @@ A web app that applies published selection criteria for bladder preservation (tr
 **Research prototype. Not tested on patients. Do not use it to choose treatment.**
 
 - Fixed, visible rules. No machine learning and no individual survival prediction.
-- Entries stay on the device and are not saved.
+- Entries stay on the device and are not saved. Page visits are counted with GoatCounter, without cookies or names.
 - Works offline and can be installed from the browser.
 
 Developed by Dr Mohamed Elzoghby Nasreldeen, Tanta University.
