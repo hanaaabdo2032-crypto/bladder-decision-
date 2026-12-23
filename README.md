@@ -10,4 +10,4 @@ A web app that applies published selection criteria for bladder preservation (tr
 
 Developed by Dr Mohamed Elzoghby Nasreldeen, Tanta University.
 
-Font: Figtree, SIL Open Font License 1.1.
+The Figtree font is under the SIL Open Font License 1.1 (see `third-party`). That licence covers the font only, not this app.
