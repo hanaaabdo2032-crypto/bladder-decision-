@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bladder Decision Support</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Research prototype on bladder preservation and cystectomy. Not for treatment decisions.">
+<meta name="theme-color" content="#2440d8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Bladder DS">
+<style>
+@font-face{font-family:Figtree;src:url(figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#11142a);--ink:light-dark(#1b1f3b,#eef0fb);--soft:light-dark(#565b7a,#b0b5d3);--line:light-dark(#d9dbe8,#343a63);--main:light-dark(#2440d8,#2f49d6);--link:light-dark(#2440d8,#9fb0ff);--tint:light-dark(#eef0ff,#1c2146);--bad:light-dark(#b3261e,#ff9b8f);--mid:light-dark(#8a5200,#ffc266);--ok:light-dark(#0a6b5c,#6fd9c4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+h1,h2,h3,p{margin:0}h2{font-size:28px;line-height:1.1;font-weight:800}h3{font-size:17px;font-weight:800}
+button,input{font:inherit}button{cursor:pointer;min-height:44px}.soft{color:var(--soft);font-size:14px}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--main);color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 10px;display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.ttl{flex:1 1 0}.ttl span{display:block;font-size:13px;font-weight:600;line-height:1.35}header h1{font-size:19px;font-weight:800;line-height:1.2}header p{font-size:13px;flex:1 0 100%;order:3}
+#about{border:1px solid #fff;background:none;color:#fff;border-radius:22px;padding:0 16px;font-weight:600}
+</style>
+<header><div class="ttl"><h1>Bladder Decision Support</h1><span>Dr Mohamed Elzoghby Nasreldeen, Tanta University</span></div><button type="button" id="about">About</button><p>Research prototype. Not tested on patients. Do not use it to choose treatment.</p></header>
+
+<style>
+main{overflow-y:auto}main>section{max-width:1040px;margin:auto;padding:22px 16px 32px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.ghost{border:1px solid var(--line);background:none;color:var(--link);border-radius:22px;padding:0 16px;font-weight:600;flex:none}
+.go{display:block;width:100%;max-width:420px;margin:22px auto 0;border:0;border-radius:12px;background:var(--main);color:#fff;font-weight:800;padding:14px 18px;min-height:52px}
+.cards{display:grid;gap:16px}.card{border:1px solid var(--line);border-radius:16px;padding:18px 16px}
+fieldset{border:0;margin:18px 0 0;padding:0}legend{font-weight:600;padding:0;font-size:15px}
+.opt{display:flex;flex-wrap:wrap;gap:8px;margin-top:7px}.opt label{position:relative;display:block}
+.opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opt span{display:flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;font-size:15px}
+.opt input:checked+span{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}.opt input:focus-visible+span{outline:3px solid var(--link);outline-offset:2px}
+@media(min-width:860px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<main id="main">
+<section id="v-patient"><div class="head"><div><h2>Patient</h2><p class="soft" id="count"></p></div><button type="button" class="ghost" id="clear">New case</button></div>
+<div class="cards" id="form"></div>
+<button type="button" class="go" data-go="result">See result</button>
+</section>
+
+<style>
+.stat{border-radius:16px;padding:22px 18px;color:#fff;background:#474c69}.stat h2{color:#fff}.stat p{margin-top:8px;max-width:60ch}
+.stat[data-k=ok]{background:#0a6b5c}.stat[data-k=grey]{background:#8a5200}.stat[data-k=no]{background:#a3241c}
+.sec{margin-top:24px}.sec ul{list-style:none;margin:6px 0 0;padding:0}.sec li{padding:10px 0;border-top:1px solid var(--line)}.sec li b{display:block}
+.bad{color:var(--bad)}.mid{color:var(--mid)}.good{color:var(--ok)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.pair button{border:2px solid var(--main);border-radius:14px;background:none;color:var(--ink);padding:14px;text-align:start;font-weight:800}.pair small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+</style>
+<section id="v-result" hidden><div id="res" aria-live="polite"></div>
+<div class="sec" id="paths"><h3>Open the care steps</h3><p class="soft">The team and the patient choose the path.</p>
+<div class="pair"><button type="button" data-path="T">Bladder preservation<small>Trimodality therapy (TMT)</small></button><button type="button" data-path="R">Cystectomy<small>Radical cystectomy (RC)</small></button></div></div>
+</section>
+
+<style>
+.seg{display:flex;border:1px solid var(--main);border-radius:12px;overflow:hidden;margin-bottom:16px}
+.seg button{flex:1;border:0;background:none;color:var(--link);font-weight:600;padding:8px}.seg button[aria-pressed=true]{background:var(--main);color:#fff}
+.note{background:var(--tint);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}
+summary{display:grid;grid-template-columns:36px minmax(0,1fr) 20px;gap:12px;align-items:center;padding:14px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+summary i{font-style:normal;font-weight:800;width:36px;height:36px;border-radius:50%;background:var(--tint);color:var(--link);display:grid;place-items:center}
+summary b{display:block;font-weight:800}summary::after{content:"";width:10px;height:10px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{transform:rotate(225deg)}
+details ul{margin:0 0 16px;padding:0 0 0 66px;max-width:78ch}details li{padding:4px 0}.flag{margin:0 0 12px 48px;font-weight:600;color:var(--mid)}
+</style>
+<section id="v-plan" hidden><div class="head"><h2>Care steps</h2><button type="button" class="ghost" id="copy">Copy</button></div>
+<div class="seg" role="group" aria-label="Path"><button type="button" class="pT" data-p="T">Preservation</button><button type="button" class="pR" data-p="R">Cystectomy</button></div>
+<div id="plan"></div>
+<p class="soft" style="margin-top:14px">Follows the EAU 2026 guideline. Later US approvals are marked FDA. Not a prescription: doses are left out, and drug availability must be checked locally.</p>
+</section>
+
+<style>
+#end{display:block;width:100%;max-width:320px;min-height:48px;margin-top:6px;padding:8px 12px;font-size:16px;border:1px solid var(--soft);border-radius:12px;background:var(--bg);color:var(--ink)}
+.yrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}.yrs div{border:1px solid var(--line);border-radius:14px;padding:14px}.yrs ol{list-style:none;margin:6px 0 0;padding:0}.yrs li{padding:4px 0}
+</style>
+<section id="v-follow" hidden><div class="head"><div><h2>Follow-up</h2><p class="soft" id="calp"></p></div></div>
+<div class="seg" role="group" aria-label="Path"><button type="button" class="pT" data-p="T">Preservation</button><button type="button" class="pR" data-p="R">Cystectomy</button></div>
+<label for="end"><b id="call"></b><input type="date" id="end"></label>
+<div class="yrs" id="yrs"></div><div class="note" id="caln"></div>
+</section>
+
+<style>
+#v-about p{margin-top:10px;max-width:68ch}.ev{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}.ev div{border:1px solid var(--line);border-radius:14px;padding:14px}.ev b{display:block;font-size:22px;font-weight:800;line-height:1.2}
+</style>
+<section id="v-about" hidden><div class="head"><h2>About</h2><button type="button" class="ghost" data-go="patient">Close</button></div>
+<div class="note" id="inst"><b>Install on your phone</b><br><span id="how">Open the browser menu and choose “Install app” or “Add to Home screen”.</span><button type="button" class="go" id="add" hidden>Install app</button></div>
+<h3>Developed by</h3>
+<p><b>Dr Mohamed Elzoghby Nasreldeen</b><br>Tanta University</p>
+<h3 style="margin-top:24px">Built on</h3>
+<p>“An evidence-based decision-support tool for bladder preservation versus cystectomy: a systematic review and meta-analysis.” Tanta University. Pilot results; the full review is not finished. All references are in the paper.</p>
+<div class="sec"><h3>What the evidence shows</h3>
+<div class="ev"><div><b>No clear difference</b>Overall survival, TMT versus RC: HR 1.01 (0.78–1.30), 8 cohorts, 7,962 patients. This does not prove the treatments are equal.</div>
+<div><b>60–85%</b>of patients keep their bladder 5 years after TMT.</div>
+<div><b>13–19%</b>need a later cystectomy after TMT.</div>
+<div><b>30–42%</b>have severe complications after RC. After TMT, 7% have severe late pelvic effects. The scales differ, so do not compare them directly.</div></div>
+<p class="soft">These are group averages. They do not predict one patient’s outcome.</p></div>
+<div class="sec"><h3>How it works</h3><p>Fixed, visible rules. No machine learning, no personal risk score and no treatment recommendation. The grouping into met, partly met and not met is the authors’ proposal. Your entries are not saved or sent anywhere. Do not enter anything that identifies a patient.</p><p>Care steps were checked on 23 December 2026. Other guidelines, such as NCCN and AUA, were not checked and may differ.</p></div>
+</section>
+</main>
+
+<style>
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;background:none;color:var(--soft);font-size:13px;font-weight:600;padding:8px 4px;min-height:58px}
+nav svg{display:block;margin:0 auto 2px;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--link)}nav button[aria-current=page] svg{stroke-width:2.8}
+</style>
+<nav aria-label="Screens" id="nav"></nav>
+
+<script>
+{
+const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q);
+// id, label, options: value, label, level (ok / caution / against / scope / turbt / info), message
+const F=[
+ ['age','Age',[['a','Under 80','ok'],['b','80 or older','info','Death within 90 days of cystectomy was 11% at this age, against 2% under 80.']]],
+ ['stage','Clinical stage',[['2','cT2','ok'],['3a','cT3a','caution','cT3–4 is linked to shorter survival after TMT than cT2.'],['3b','cT3b','caution','One cohort suggests TMT does relatively worse at this stage. Not proven.'],['4a','cT4a','caution','One cohort suggests TMT does relatively worse at this stage. Not proven.'],['x','Other','scope','The tool covers cT2 to cT4a only. Non-muscle-invasive and cT4b cancers follow different plans.']]],
+ ['spread','Nodes or metastases',[['0','None','ok'],['1','Present','scope','The tool covers N0 M0 only. This patient needs an MDT plan with medical oncology.']]],
+ ['focal','Number of tumours',[['1','Single','ok'],['2','Multiple','caution','A single tumour is the preferred setting for TMT.']]],
+ ['size','Largest diameter',[['s','Under 7 cm','ok'],['l','7 cm or more','caution','Above the size limit used in the main comparison study.']]],
+ ['hydro','Hydronephrosis',[['0','None','ok'],['1','One side','caution','Accepted for TMT, but linked to shorter survival. It also worsens outcome after cystectomy, so it does not by itself favour surgery.'],['2','Both sides','against','Criteria allow none or one side only.']]],
+ ['cis','Carcinoma in situ',[['0','None','ok'],['1','Focal','caution','Linked to shorter survival after TMT.'],['2','Extensive','against','Criteria exclude extensive or multifocal disease.']]],
+ ['turbt','TURBT',[['1','Complete','ok'],['0','Incomplete','turbt','Remove as much visible tumour as possible. Discuss repeat TURBT before deciding.']]],
+ ['func','Bladder function',[['1','Good','ok'],['0','Poor','against','TMT needs a bladder that works well at the start.']]],
+ ['hist','Histology',[['u','Urothelial','ok'],['v','Urothelial, other subtype','caution','May be considered for TMT, but evidence is sparse.'],['q','Pure squamous','against','Deaths from cancer were higher after TMT than RC in registry data.'],['n','Neuroendocrine','against','Deaths from cancer were higher after TMT than RC in registry data. Needs a specialist pathway.']]],
+ ['rt','Prior pelvic radiotherapy or IBD',[['0','No','ok'],['1','Yes','against','The main comparison study excluded these patients. Discuss with radiation oncology.']]],
+ ['chemo','Fit for sensitising chemotherapy',[['1','Yes','ok'],['0','No or unsure','caution','Chemotherapy with radiotherapy is part of TMT. Decide with oncology.']]],
+ ['fit','Fit for cystectomy',[['1','Yes','ok'],['0','No','info','TMT should be considered for patients unfit for surgery.']]]];
+const X=[['cisp','Eligible for cisplatin',[['1','Yes (GFR 40+)'],['0','No']]],['io','Suitable for immunotherapy',[['1','Yes'],['0','No']]]];
+const G=[['Tumour',['stage','spread','hist','focal','size','cis']],['Bladder and pelvis',['turbt','func','hydro','rt']],['Fitness',['age','fit','chemo','cisp','io']]];
+const EX={age:'a',stage:'2',spread:'0',focal:'1',size:'s',hydro:'1',cis:'0',turbt:'1',func:'1',hist:'u',rt:'0',chemo:'1',fit:'1',cisp:'1',io:'1'};
+const V=[['patient','Patient','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>'],['result','Result','<path d="M4 13l5 5L20 6"/>'],['plan','Plan','<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'],['follow','Follow-up','<path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/>']];
+let v={...EX},path='T',view='patient',sample=true;
+
+function judge(v){
+ const n=[],miss=[];
+ for(const[id,lab,o]of F){const x=o.find(a=>a[0]===v[id]);if(!x)miss.push(lab);else if(x[2]!=='ok')n.push({id,lab,val:x[1],lv:x[2],msg:x[3]})}
+ const h=l=>n.some(a=>a.lv===l);let k,t,d;
+ if(h('scope')){k='out';t='Outside this tool';d='This tool cannot help with this patient. The reason is below.'}
+ else if(miss.length){k='wait';t='More information needed';d='Still to enter: '+miss.join(', ')+'.'}
+ else if(h('against')){k='no';if(v.fit==='0'){t='Neither path is straightforward';d='Published criteria for TMT are not met, and the patient is not fit for cystectomy. Discuss at MDT.'}else{t='TMT criteria are not met';d='At least one finding weighs against TMT. The decision rests with the MDT.'}}
+ else if(h('turbt')){k='grey';t='Review the TURBT first';d='A complete resection could change the decision.'}
+ else if(h('caution')){k='grey';t='TMT criteria are partly met';d='Both treatments remain open. Discuss at MDT.'}
+ else{k='ok';t='TMT criteria are met';d=v.fit==='0'?'The patient is not fit for cystectomy. The decision rests with the MDT and the patient.':'Guidelines support offering either treatment. Discuss both, and what the patient prefers.'}
+ return{k,t,d,n,miss}
+}
+// steps: [title, short summary, lines, flag]
+function care(p,v,cis,io){
+ const r=judge(v),bad=r.n.filter(a=>a.lv==='against').map(a=>a.lab+': '+a.val),notes=[];
+ if(r.n.some(a=>a.lv==='scope'))return{hide:'No steps are shown. These findings are outside cT2–T4a N0 M0 and need a different plan.',notes,steps:[]};
+ if(v.hist==='q')notes.push('Drug steps come from trials in urothelial cancer. Pure squamous cancer needs a specialist plan.');
+ if(v.hist==='n')notes.push('Drug steps come from trials in urothelial cancer. Neuroendocrine cancer needs its own chemotherapy plan.');
+ if(p==='T'){
+  if(bad.length)notes.push('Weighs against TMT: '+bad.join('; ')+'.');
+  return{notes,steps:[
+   ['Confirm','Complete TURBT, staging CT, MDT',['Resect as much visible tumour as possible. Repeat TURBT often finds more.','CT of chest, abdomen and pelvis, with CT urography.','Review with radiation and medical oncology.','Explain lifelong bladder checks and possible later cystectomy.'],v.turbt==='0'?'TURBT is incomplete. Discuss repeating it first.':''],
+   ['Chemotherapy first?','Not routine',['May be considered for higher-risk disease such as cT3–T4.','A pooled analysis found no significant survival gain.'],/^(3|4)/.test(v.stage)?'Stage is '+F[1][2].find(a=>a[0]===v.stage)[1]+'. Ask oncology about this.':''],
+   ['Radiotherapy','55 Gy in 20 or 64 Gy in 32 fractions',['55 Gy in 20 fractions over 4 weeks, or 64 Gy in 32 fractions over 6.5 weeks.','The shorter course was not inferior for local control or late effects.','Treating the pelvic nodes is optional.'],''],
+   ['Radiosensitiser',cis==='0'?'5-FU with mitomycin C, or gemcitabine':'Cisplatin, 5-FU with mitomycin C, or gemcitabine',[cis==='0'?'Without cisplatin: 5-fluorouracil with mitomycin C, or low-dose gemcitabine.':'Given during radiotherapy: cisplatin, 5-fluorouracil with mitomycin C, or gemcitabine.','Do not use radiotherapy alone as the main treatment.','Adding immunotherapy is still investigational.'],v.chemo==='0'?'Fitness for chemotherapy is not confirmed. Settle this with oncology first.':''],
+   ['Check the bladder','Cystoscopy every 3 months at first',['Follow the calendar on the Follow-up screen.','If muscle-invasive cancer returns, assess promptly for salvage cystectomy.'],v.fit==='0'?'Not fit for cystectomy. Agree in advance what to do if invasive cancer returns.':'']]}}
+ if(v.fit==='0')notes.push('The patient is recorded as not fit for cystectomy. Consider TMT.');
+ const evs='Before enfortumab vedotin, check for neuropathy, skin disease, raised glucose, and lung or eye disease.';let ss,sys;
+ if(!cis||!io){ss='Needs two more answers';sys=['Enter cisplatin and immunotherapy on the Patient screen.']}
+ else if(cis==='1'&&io==='1'){ss='Gemcitabine, cisplatin and durvalumab';sys=['4 cycles before surgery, then durvalumab alone for up to 8 cycles.','FDA, July 2026: enfortumab vedotin with pembrolizumab is also approved for all cystectomy candidates. 4 cycles before surgery and 5 after, with pembrolizumab continued.',evs]}
+ else if(cis==='1'){ss='Cisplatin-based chemotherapy';sys=['Give a cisplatin-based combination before surgery.']}
+ else if(io==='1'){ss='Enfortumab vedotin with pembrolizumab';sys=['3 cycles before surgery and 6 after, then pembrolizumab alone for 8 more.',evs,'Do not give carboplatin-based chemotherapy before surgery.']}
+ else{ss='No standard option';sys=['Plan cystectomy without delay, or look for a trial.','Do not give carboplatin-based chemotherapy before surgery.']}
+ return{notes,steps:[
+  ['Prepare','Staging CT, frailty check, diversion choice',['CT of chest, abdomen and pelvis, with CT urography.','Check frailty, cognition and other illness.','Discuss both treatments and the type of urinary diversion.'],v.age==='b'?'Aged 80 or older. Assess frailty before deciding.':''],
+  ['Drug treatment first',ss,sys,''],
+  ['Restage and time surgery','Repeat CT; do not delay',['Repeat CT after drug treatment to rule out progression.','With no drug treatment first, operate within 3 months.'],''],
+  ['Cystectomy','Standard node dissection, high-volume centre',['Standard pelvic node dissection, not extended.','Hospital doing at least 20 cystectomies a year.','No neobladder if the urethra or urethral margin is involved.','Severe kidney or liver impairment argues against a continent diversion.','No bowel preparation. Enhanced recovery. Clot prevention for at least 4 weeks.'],v.rt==='1'?'Prior pelvic radiotherapy or IBD. High-dose radiotherapy is a relative contraindication to a neobladder.':''],
+  ['After pathology','Complete or add drug treatment',['If a combined regimen was started, complete the part after surgery.','If none was given and it is pT3–4 or node-positive: cisplatin-based chemotherapy.','If cisplatin is unsuitable or declined in high-risk disease: nivolumab. In the EU, PD-L1 must be 1% or more.','FDA, May 2026: atezolizumab if circulating tumour DNA is found after cystectomy.'],io==='0'?'Not suitable for immunotherapy. Durvalumab, pembrolizumab, nivolumab and atezolizumab do not apply.':''],
+  ['Follow up','CT every 6 months to year 3, then yearly',['Follow the calendar on the Follow-up screen.','Vitamin B12 yearly if bowel was used.','Watch kidney function, acid-base balance, the upper tract, the urethra and the diversion.'],'']]}
+}
+self.judge=judge;self.care=care;
+
+$('form').innerHTML=G.map(([t,ids])=>`<div class="card"><h3>${t}</h3>${ids.map(id=>{const f=[...F,...X].find(a=>a[0]===id);return`<fieldset><legend>${f[1]}</legend><div class="opt">${f[2].map(a=>`<label><input type="radio" name="${id}" id="${id}-${a[0]}" value="${a[0]}"><span>${a[1]}</span></label>`).join('')}</div></fieldset>`}).join('')}</div>`).join('');
+$('nav').innerHTML=V.map(a=>`<button type="button" data-go="${a[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${a[2]}</svg>${a[1]}</button>`).join('');
+const C={T:{p:'Cystoscopy after TMT',l:'Date chemoradiotherapy ended',n:'Also: urine cytology and CT or MRI every 6 to 12 months for 3 to 5 years. After year 5, cystoscopy yearly. Assess new symptoms or blood in the urine at once.',m:[[3,6,9,12],[15,18,21,24],[30,36],[42,48],[54,60]]},
+ R:{p:'CT after cystectomy',l:'Date of cystectomy',n:'Also: vitamin B12 yearly if bowel was used. Kidney function, acid-base balance and the urethra need checks on a schedule set by the team. After year 5, CT yearly.',m:[[6,12],[18,24],[30,36],[48],[60]]}};
+const add=(d,m)=>{const r=new Date(d.getFullYear(),d.getMonth()+m,1),l=new Date(r.getFullYear(),r.getMonth()+1,0).getDate();r.setDate(Math.min(d.getDate(),l));return r};
+function cal(){const c=C[path],p=$('end').value.split('-').map(Number),d=p.length===3&&p[0]>1900?new Date(p[0],p[1]-1,p[2]):null;
+ $('calp').textContent=c.p;$('call').textContent=c.l;$('caln').textContent=c.n;
+ $('yrs').innerHTML=c.m.map((m,i)=>`<div><h3>Year ${i+1}</h3><ol>${m.map(x=>`<li>${d?add(d,x).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'Month '+x}</li>`).join('')}</ol></div>`).join('')}
+function draw(){
+ const r=judge(v),c=care(path,v,v.cisp,v.io),tot=F.length+X.length,done=Object.values(v).filter(Boolean).length;
+ for(const i of all('#form input'))i.checked=v[i.name]===i.value;
+ $('count').textContent=`${done} of ${tot} answered`+(sample?'. This is a made-up example.':'');
+ const grp=(t,cl,l)=>{const a=r.n.filter(x=>l.includes(x.lv)&&x.msg);return a.length?`<div class="sec"><h3 class="${cl}">${t}</h3><ul>${a.map(x=>`<li><b>${x.lab}: ${x.val}</b>${x.msg}</li>`).join('')}</ul></div>`:''};
+ const ok=F.filter(f=>f[2].find(a=>a[0]===v[f[0]])?.[2]==='ok').length;
+ $('res').innerHTML=`<div class="stat" data-k="${r.k}"><h2>${r.t}</h2><p>${r.d}</p></div>`+(r.k==='out'?grp('Reason','',['scope']):grp('Weighs against TMT','bad',['against'])+grp('Needs caution','mid',['caution','turbt'])+grp('Also note','',['info'])+`<p class="soft good" style="margin-top:16px">${ok} of ${F.length} findings raise no concern.</p>`);$('paths').hidden=r.k==='out';
+ $('plan').innerHTML=c.hide?`<p class="note">${c.hide}</p>`:c.notes.map(n=>`<p class="note">${n}</p>`).join('')+c.steps.map((s,i)=>`<details${i===0||s[3]?' open':''}><summary><i>${i+1}</i><span><b>${s[0]}</b><span class="soft">${s[1]}</span></span></summary>${s[3]?`<p class="flag">${s[3]}</p>`:''}<ul>${s[2].map(l=>`<li>${l}</li>`).join('')}</ul></details>`).join('');
+ for(const b of all('.seg button'))b.setAttribute('aria-pressed',b.dataset.p===path);
+ cal()}
+function go(x){view=x;for(const s of all('main>section'))s.hidden=s.id!=='v-'+x;for(const b of all('nav button'))b.dataset.go===x?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');$('main').scrollTop=0;save()}
+const save=()=>self.claude?.hot?.snapshot(()=>({v,path,view,sample,end:$('end').value}));
+$('form').addEventListener('change',e=>{v[e.target.name]=e.target.value;draw();save()});
+$('clear').onclick=()=>{v=Object.fromEntries(Object.keys(EX).map(k=>[k,'']));sample=false;$('end').value='';draw();go('patient')};
+$('about').onclick=()=>go('about');$('end').onchange=()=>{cal();save()};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p){path=b.dataset.p;draw();save()}if(b.dataset.path){path=b.dataset.path;draw();go('plan')}if(b.dataset.go)go(b.dataset.go)});
+$('copy').onclick=async()=>{const r=judge(v),c=care(path,v,v.cisp,v.io);
+ const t=['Research prototype, not for treatment decisions','',...[...F,...X].map(f=>f[1]+': '+(f[2].find(a=>a[0]===v[f[0]])?.[1]||'not entered')),'','Result: '+r.t+'. '+r.d,'','Care steps, '+(path==='T'?'bladder preservation':'cystectomy'),...(c.hide?[c.hide]:[...c.notes,...c.steps.flatMap((s,i)=>[(i+1)+'. '+s[0],...(s[3]?['   ! '+s[3]]:[]),...s[2].map(l=>'   - '+l)])])].join('\n');
+ try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('copy').textContent='Not available'}setTimeout(()=>$('copy').textContent='Copy',1800)};
+const start=d=>{if(d?.v){v={...EX,...d.v};path=d.path==='R'?'R':'T';sample=!!d.sample;$('end').value=d.end||''}draw();go(d?.view||'patient')};
+self.claude?.hot?.ready?self.claude.hot.ready(start):start(self.claude?.hot?.data);
+}
+</script>
+<script>
+{
+let ask;const el=i=>document.getElementById(i);
+if(/iPhone|iPad/.test(navigator.userAgent))el('how').textContent='In Safari, tap Share, then “Add to Home Screen”.';
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)el('inst').hidden=true;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;el('add').hidden=false;el('how').textContent='It opens like an app and works offline.'});
+el('add').onclick=async()=>{if(!ask)return;ask.prompt();await ask.userChoice;ask=null;el('add').hidden=true};
+addEventListener('appinstalled',()=>{el('inst').hidden=true});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
